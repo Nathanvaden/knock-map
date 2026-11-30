@@ -37,6 +37,7 @@ function renderSettings() {
     <div id="cuMsg" class="small">${esc(custMsg)}</div><div id="cuGeo" class="small"></div>
     <p class="small">${Object.keys(state.customers || {}).length} customer locations · ${Object.values(state.customers || {}).filter(c => c.bizId).length} on the map${Object.values(state.customers || {}).filter(c => c.geoFail).length ? ' · ' + Object.values(state.customers || {}).filter(c => c.geoFail).length + ' address not found' : ''}</p>
   </div>
+  ${crimeCardHtml()}
   ${chainCardHtml()}
   <div class="card"><h3>Custom fields</h3>
     <p class="small">Add anything you want to track on every business. It shows up under Details.</p>
@@ -279,7 +280,7 @@ window.addEventListener('online', () => { if (dirty) sync(); });
   initMap(); renderLegend(); drawMarkers(); renderFollow();
   setBadge(syncReady() ? 'ok' : 'off');
   startGPS();
-  if (syncReady()) sync();
+  if (syncReady()) sync().then(() => loadCrimeFeed()).catch(() => loadCrimeFeed());
   setTimeout(() => { if (cleanJunkPermits()) drawMarkers(); }, syncReady() ? 6000 : 500);
   if (!settings.geoRetry9) { settings.geoRetry9 = true; for (const p of Object.values(state.permits || {})) if (p.geoFail) { p.geoFail = false; p.updatedAt = Date.now(); } }
   setTimeout(() => { if (Object.values(state.customers || {}).some(c => !c.bizId && !c.geoFail)) placeCustomers(); }, 7000);

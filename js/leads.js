@@ -591,12 +591,10 @@ function chooseAdd() {
   showModal(`<h3>Add to the map</h3>
    <button class="btn block primary" id="addLease" style="justify-content:flex-start;padding:14px">For Lease sign here<span class="small" style="color:#fff;opacity:.85;margin-left:auto">one tap</span></button>
    <button class="btn block primary" id="addSite" style="justify-content:flex-start;padding:14px;background:#1c1c1e;border-color:#1c1c1e">Construction site here<span class="small" style="color:#fff;opacity:.85;margin-left:auto">one tap</span></button>
-   <button class="btn block primary" id="addCrime" style="justify-content:flex-start;padding:14px;background:#be123c;border-color:#be123c">Crime / break-in here<span class="small" style="color:#fff;opacity:.85;margin-left:auto">pick the type</span></button>
    <button class="btn block" id="addBiz" style="justify-content:flex-start;padding:14px">A business that's missing</button>
    <button class="btn block ghost" id="addCancel">Cancel</button>`);
   $('#addLease').onclick = () => { hideModal(); addLeaseHere('lease'); };
   $('#addSite').onclick = () => { hideModal(); addLeaseHere('site'); };
-  $('#addCrime').onclick = () => { hideModal(); crimeTypeModal(); };
   $('#addBiz').onclick = () => { hideModal(); startPlace(null); };
   $('#addCancel').onclick = hideModal;
 }

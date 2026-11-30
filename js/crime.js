@@ -19,7 +19,7 @@ let currentCrime = null;
 const crimeMarkers = new Map();
 
 function crimeAgeDays(c) { const [y, m, d] = (c.day || todayStr()).split('-').map(Number); return Math.floor((Date.now() - new Date(y, m - 1, d).getTime()) / 864e5); }
-function liveCrimes(days) { return Object.values(state.crimes || {}).filter(c => c.status !== 'gone' && (days == null || crimeAgeDays(c) <= days)); }
+function liveCrimes(days) { return Object.values(state.crimes || {}).filter(c => c.status !== 'gone' && c.lat != null && (days == null || crimeAgeDays(c) <= days)); }
 function crimeNear(lat, lon, days, miles) {
   return liveCrimes(days == null ? 365 : days).map(c => ({ c, d: dist(lat, lon, c.lat, c.lon) })).filter(x => x.d <= (miles || CRIME_MILES)).sort((a, b) => a.d - b.d);
 }
@@ -56,6 +56,60 @@ async function crimeAddress(id) {
     if (street && state.crimes[id] && !state.crimes[id].addr) { state.crimes[id].addr = street; state.crimes[id].updatedAt = state.updatedAt = Date.now(); commit(); if (currentCrime === id) openCrime(id); }
   } catch (e) { /* no address is fine */ }
 }
+
+// ---------- automatic feed ----------
+// A daily scheduled sweep writes crime-feed.json into the private data repo. New items become pins here;
+// anything already in state.crimes (including removed ones, status 'gone') is never re-added.
+let crimeFeedInfo = null;
+async function loadCrimeFeed(force) {
+  if (!syncReady()) return;
+  if (!force && settings.crimeFeedAt && Date.now() - settings.crimeFeedAt < 3600e3) return;
+  try {
+    const r = await gh('crime-feed.json'); if (r.status === 404) { crimeFeedInfo = { none: true }; return; }
+    if (!r.ok) return;
+    const j = await r.json();
+    const raw = await gh('crime-feed.json', { headers: { Accept: 'application/vnd.github.raw+json' } });
+    const feed = JSON.parse(j.content ? b64ToUtf8(j.content) : await raw.text());
+    state.crimes = state.crimes || {};
+    let added = 0;
+    for (const it of feed.items || []) {
+      if (!it.id || state.crimes[it.id]) continue;
+      const z = it.lat != null ? zipOf(it.lat, it.lon) : null;
+      state.crimes[it.id] = { id: it.id, t: Date.now(), day: it.day || todayStr(), type: CT[it.type] ? it.type : 'other', where: it.where || 'unk',
+        lat: it.lat != null ? +it.lat : null, lon: it.lon != null ? +it.lon : null, addr: it.addr || '', zip: it.zip || (z ? z.zip : ''), city: it.city || (z ? z.city : ''),
+        source: it.source || '', notes: [it.headline, it.notes].filter(Boolean).join(' — '), auto: true, status: 'active', updatedAt: Date.now() };
+      added++;
+    }
+    crimeFeedInfo = { sweepAt: feed.sweepAt, count: (feed.items || []).length, added };
+    settings.crimeFeedAt = Date.now(); saveLocalSoon && saveLocalSoon();
+    if (added) { state.updatedAt = Date.now(); await commit(); }
+    geocodeCrimes();
+  } catch (e) { console.warn('crime feed', e); }
+}
+let crimeGeo = false;
+async function geocodeCrimes() {
+  if (crimeGeo) return; crimeGeo = true;
+  try {
+    for (const c of Object.values(state.crimes || {})) {
+      if (c.lat != null || c.geoFail || c.status === 'gone' || !c.addr) continue;
+      let hit; try { hit = await geocodeAddress({ addr: c.addr, city: c.city, zip: c.zip }); } catch (e) { break; }
+      if (!hit) c.geoFail = true; else { c.lat = +hit.lat.toFixed(6); c.lon = +hit.lon.toFixed(6); const z = zipOf(c.lat, c.lon); if (z && !c.zip) c.zip = z.zip; }
+      c.updatedAt = state.updatedAt = Date.now(); await commit();
+      await new Promise(z => setTimeout(z, 1100));
+    }
+  } finally { crimeGeo = false; }
+}
+function crimeCardHtml() {
+  const n = liveCrimes(30).length, f = crimeFeedInfo;
+  const st = !syncReady() ? 'Turn on sync so the daily sweep can reach this app.' : f && f.none ? 'No sweep has run yet.' : f && f.sweepAt ? 'Last sweep ' + new Date(f.sweepAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : 'Checking…';
+  return `<div class="card"><h3>Crime reports</h3>
+   <p class="small">Found automatically once a day from police releases and local news, then added as pins with a source link. ${n} in the last 30 days. ${st} Delete any pin that is wrong.</p>
+   <div class="row"><button class="btn" id="crimeRefresh">Check now</button> <button class="btn ghost" id="crimeManual">Add one by hand</button></div></div>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#crimeRefresh')) { toast('Checking…'); loadCrimeFeed(true).then(() => { toast('Done'); renderSettings && renderSettings(); }); }
+  else if (e.target.closest('#crimeManual')) crimeTypeModal();
+});
 
 // ---------- map pins ----------
 function drawCrimes() {
