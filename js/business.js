@@ -4,7 +4,7 @@
 // ---------- business sheet ----------
 function openBiz(id, opts = {}) {
   const b = bizIndex.get(id); if (!b) return;
-  currentPermit = null; currentLease = null;
+  currentPermit = null; currentLease = null; currentCrime = null;
   if (current !== id) sheetTab = (rec(id) || {}).activeAppt ? 'appt' : custByBiz.has(id) ? 'checkin' : 'visit';
   const prev = current; current = id;
   if (prev && markers.get(prev)) drawMarkers(); else drawMarkers();
@@ -12,7 +12,7 @@ function openBiz(id, opts = {}) {
   $('#sheet').classList.remove('hidden');
   if (opts.fly) { switchView('map'); map.setView([b.lat, b.lon], Math.max(map.getZoom(), 17)); }
 }
-function closeSheet() { current = null; currentPermit = null; currentLease = null; $('#sheet').classList.add('hidden'); drawMarkers(); }
+function closeSheet() { current = null; currentPermit = null; currentLease = null; currentCrime = null; $('#sheet').classList.add('hidden'); drawMarkers(); }
 let sheetTab = 'visit';
 function outBtn(k) { const s = S[k], st = statusOf(current); return `<button data-out="${k}" style="--c:${s.color}" class="${k === st ? 'cur' : ''}" title="${s.hint}">${s.label}</button>`; }
 function renderSheet(opts = {}) {
@@ -36,6 +36,7 @@ function renderSheet(opts = {}) {
    ${inCooldown(id) && !isCust ? '<br><b>Cooling off</b> until ' + new Date(inCooldown(id)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '. Skipped in day plans till then.' : ''}</div>
   ${custBoxHtml(id)}
   ${keyToggleHtml(id)}
+  ${crimeBoxHtml(id)}
   <div class="actions">
     <a href="${navUrl}" target="_blank" rel="noopener">${ICON('nav')}Directions</a>
     ${phone ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">${ICON('phone')}Call</a>` : ''}
@@ -420,6 +421,7 @@ function startPlace(id) {
   placing = id || 'new';
   $('#sheet').classList.add('hidden'); switchView('map');
   if (id && id.startsWith('lease:')) { const l = state.leases[id.slice(6)]; map.setView([l.lat, l.lon], 18); }
+  else if (id && id.startsWith('crime:')) { const l = state.crimes[id.slice(6)]; map.setView([l.lat, l.lon], 18); }
   else if (id) { const b = bizIndex.get(id); map.setView([b.lat, b.lon], 18); }
   else if (me) map.setView([me.lat, me.lon], 18);
   $('#placeBanner').classList.remove('hidden'); $('#crosshair').classList.remove('hidden');
@@ -428,6 +430,7 @@ function endPlace() { placing = null; $('#placeBanner').classList.add('hidden');
 $('#placeCancel').onclick = () => { const id = placing; endPlace(); if (id && id.startsWith('lease:')) openLease(id.slice(6)); else if (id && id !== 'new') openBiz(id); };
 $('#placeOk').onclick = () => {
   const c = map.getCenter(); const id = placing; endPlace();
+  if (id.startsWith('crime:')) { const l = state.crimes[id.slice(6)]; l.lat = +c.lat.toFixed(6); l.lon = +c.lng.toFixed(6); l.updatedAt = state.updatedAt = Date.now(); commit(); openCrime(l.id); return; }
   if (id.startsWith('lease:')) { const l = state.leases[id.slice(6)]; l.lat = +c.lat.toFixed(6); l.lon = +c.lng.toFixed(6); l.updatedAt = state.updatedAt = Date.now(); commit(); openLease(l.id); return; }
   if (id !== 'new') {
     const b = bizIndex.get(id);

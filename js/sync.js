@@ -190,8 +190,8 @@ async function pullBizList(force, any) {
 function mergeInto(local, remote) {
   if (!remote) return local;
   const m = Object.assign(blankState(), remote, local); // keep anything a newer version added
-  for (const k of ['records', 'custom', 'permits', 'customers', 'leases']) m[k] = {};
-  for (const key of ['records', 'custom', 'permits', 'customers', 'leases']) {
+  for (const k of ['records', 'custom', 'permits', 'customers', 'leases', 'crimes']) m[k] = {};
+  for (const key of ['records', 'custom', 'permits', 'customers', 'leases', 'crimes']) {
     const ids = new Set([...Object.keys(local[key] || {}), ...Object.keys(remote[key] || {})]);
     for (const id of ids) {
       const a = (local[key] || {})[id], b = (remote[key] || {})[id];

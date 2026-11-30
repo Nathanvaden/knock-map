@@ -176,7 +176,7 @@ function drawPermits() {
 }
 function openPermitGroup(ids) {
   const ps = ids.map(id => state.permits[id]).filter(Boolean); if (!ps.length) return;
-  permitGroup = ids; current = null; currentPermit = ps[0].id;
+  permitGroup = ids; current = null; currentCrime = null; currentPermit = ps[0].id;
   const addrs = [...new Set(ps.map(permitAddr))];
   $('#sheetBody').innerHTML = `<div class="sh-title"><h3>${ps.length} permits here</h3><button class="closex" data-pact="close" aria-label="Close">${ICON('x')}</button></div>
    <div class="meta"><span class="pill" style="--c:#f97316">Permits</span> ${esc(addrs.slice(0, 2).join(' · '))}${addrs.length > 2 ? ' +' + (addrs.length - 2) : ''}</div>
@@ -194,7 +194,7 @@ function permitAddr(p) { return (p.addr || '').split(/\n/)[0].replace(/\s+/g, ' 
 function permitValue(p) { const n = parseFloat(String(p.value || '').replace(/[^0-9.]/g, '')); return n ? money(n) : ''; }
 function openPermit(id, fly) {
   const p = state.permits[id]; if (!p) return;
-  current = null; currentPermit = id;
+  current = null; currentCrime = null; currentPermit = id;
   const nav = p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lon : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.addr + ' ' + (p.city || '') + ' AZ');
   const row = (k, v) => v ? `<div class="brow"><span class="l" style="width:92px;color:#64748b">${k}</span><span style="flex:1">${esc(v)}</span></div>` : '';
   if (permitGroup && !permitGroup.includes(id)) permitGroup = null;
@@ -518,7 +518,7 @@ const leaseMarkers = new Map();
 function openLease(id) {
   const l = state.leases[id]; if (!l) return;
   const K = spotKind(l);
-  current = null; currentPermit = null; currentLease = id;
+  current = null; currentPermit = null; currentCrime = null; currentLease = id;
   const nav = 'https://www.google.com/maps/dir/?api=1&destination=' + l.lat + ',' + l.lon;
   const f = (k, label, type, ph) => `<div class="field"><label>${label}</label><input data-lf="${k}" type="${type || 'text'}" value="${esc(l[k] || '')}" placeholder="${ph || ''}"></div>`;
   $('#sheetBody').innerHTML = `<div class="sh-title"><h3>${K.title}${l.addr ? ': ' + esc(l.addr) : ''}</h3><button class="closex" data-lact="close" aria-label="Close">${ICON('x')}</button></div>
@@ -591,10 +591,12 @@ function chooseAdd() {
   showModal(`<h3>Add to the map</h3>
    <button class="btn block primary" id="addLease" style="justify-content:flex-start;padding:14px">For Lease sign here<span class="small" style="color:#fff;opacity:.85;margin-left:auto">one tap</span></button>
    <button class="btn block primary" id="addSite" style="justify-content:flex-start;padding:14px;background:#1c1c1e;border-color:#1c1c1e">Construction site here<span class="small" style="color:#fff;opacity:.85;margin-left:auto">one tap</span></button>
+   <button class="btn block primary" id="addCrime" style="justify-content:flex-start;padding:14px;background:#be123c;border-color:#be123c">Crime / break-in here<span class="small" style="color:#fff;opacity:.85;margin-left:auto">pick the type</span></button>
    <button class="btn block" id="addBiz" style="justify-content:flex-start;padding:14px">A business that's missing</button>
    <button class="btn block ghost" id="addCancel">Cancel</button>`);
   $('#addLease').onclick = () => { hideModal(); addLeaseHere('lease'); };
   $('#addSite').onclick = () => { hideModal(); addLeaseHere('site'); };
+  $('#addCrime').onclick = () => { hideModal(); crimeTypeModal(); };
   $('#addBiz').onclick = () => { hideModal(); startPlace(null); };
   $('#addCancel').onclick = hideModal;
 }

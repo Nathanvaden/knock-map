@@ -57,7 +57,7 @@ function renderFollow() {
   let h = '';
   for (const [name, list, warn] of groups) if (list.length) h += `<h2 class="sec ${warn ? 'warn' : ''}">${name} (${list.length})</h2>` + list.map(x => item(x, fmtDate(x.r.followUp))).join('');
   if (soon.length) h += `<h2 class="sec">Contracts ending in the next 6 months (${soon.length})</h2>` + soon.map(x => item(x, esc(x.r.provider || '') + '<br>' + x.end.toLocaleDateString(undefined, { month: 'short', year: 'numeric' }))).join('');
-  h = wellnessPlanHtml() + h;
+  h = crimePlanHtml() + wellnessPlanHtml() + h;
   h += permitsListHtml();
   $('#follow').innerHTML = '<div class="page-title">Plan</div><div class="page-sub">Where to go: today\'s route, follow-ups that are due, expiring contracts, new permits, construction, for lease signs and landlords.</div>' + planHtml() + (h || '<div class="empty"><b>No follow-ups yet</b>When you log a visit, pick a follow-up date and it shows up here.</div>') + leasesHtml() + landlordsHtml();
   const due = groups[0][1].length + groups[1][1].length;
