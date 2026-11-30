@@ -24,7 +24,7 @@ function isKeyAcct(id) {
 function keyToggleHtml(id) {
   const k = isKeyAcct(id);
   return `<div class="fu-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;${k ? 'background:#f1f5f9;border-color:#cbd5e1' : ''}">
-    <div><div class="lbl" style="margin:0">Key account</div><div class="small">${k ? (custByBiz.has(id) ? 'Enterprise team handles this one. Hands off.' : 'Chain / corporate. Hands off.' + (chainKeyFor(id) && !(rec(id) || {}).keyAccount ? ' (' + esc(chainLabel(id)) + ')' : '')) : 'Turn on if the enterprise team or corporate owns it.'}</div></div>
+    <div><div class="lbl" style="margin:0">Key account</div><div class="small">${k ? (custByBiz.has(id) ? 'Enterprise team handles this one. Hands off.' : 'Chain / corporate. Hands off.' + (chainKeyFor(id) && !(rec(id) || {}).keyAccount ? ' (' + esc(chainLabel(id)) + ')' : '')) : (isFranchiseBiz(id) ? 'Franchise (' + esc(chainLabel(id)) + '). The owner may decide, so ask who owns it.' : 'Turn on if the enterprise team or corporate owns it.')}</div></div>
     <button class="btn ${k ? 'primary' : ''}" data-well="key" style="min-width:64px">${k ? 'On' : 'Off'}</button></div>`;
 }
 

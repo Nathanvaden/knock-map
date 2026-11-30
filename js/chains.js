@@ -77,6 +77,32 @@ const GENERIC_NAMES = new Set(['storage', 'self storage', 'mini storage', 'barbe
 const FREQ_SKIP_CATS = new Set(['Church', 'School / Childcare', 'Other']);
 const CHAIN_MIN_SITES = 3;
 
+// Franchise brands where the local owner (franchisee, hotel owner, dealer) usually makes the security call.
+// These stay on the map as prospects. Everything else on the chain list is corporate-run and hidden.
+const FRANCHISE_BRANDS = [
+  // hotels (owned by investors or management companies, not the brand)
+  "courtyard by marriott", "courtyard", "fairfield inn", "residence inn", "springhill suites", "towneplace suites", "townplace", "sheraton", "westin", "hilton", "hampton inn",
+  "homewood suites", "doubletree", "embassy suites", "holiday inn", "staybridge suites", "candlewood suites", "crowne plaza", "best western", "comfort inn", "comfort suites",
+  "quality inn", "sleep inn", "econo lodge", "clarion", "days inn", "super 8", "la quinta", "la quinta inn", "wyndham", "ramada", "travelodge", "howard johnson", "microtel",
+  "baymont", "hawthorn suites", "tru by hilton", "home2 suites", "cambria hotel", "wingate", "hyatt", "ihg", "marriott", "four points", "aloft", "element by westin",
+  "sonesta", "country inn & suites", "radisson", "americas best value inn", "red lion", "my place hotel",
+  // quick service and dessert
+  "subway", "dunkin", "jersey mikes", "jimmy johns", "firehouse subs", "little caesars", "dominos", "papa johns", "pizza hut", "papa murphys", "dairy queen", "sonic", "sonic drive in",
+  "wingstop", "culvers", "taco bell", "kfc", "burger king", "popeyes", "wendys", "mcdonalds", "five guys", "baskin robbins", "cold stone", "wienerschnitzel", "einstein bros",
+  "auntie annes", "cinnabon", "smoothie king", "tropical smoothie", "jamba", "marcos pizza", "hungry howies", "jets pizza", "round table pizza", "cicis", "blimpie", "quiznos",
+  "which wich", "schlotzskys", "port of subs", "mcalisters", "jasons deli", "nothing bundt cakes", "sweetfrog", "kona ice", "bahama bucks", "ritas italian ice", "rita's italian ice",
+  "freddys frozen custard", "wetzels pretzels", "pretzelmaker", "dickeys barbecue", "dickey's barbecue pit", "carls jr", "hardees",
+  // gas stations (many are independent dealers)
+  "chevron", "shell", "arco", "valero", "exxon", "texaco", "am pm", "ampm",
+  // auto and hardware (franchise or owner-run co-ops)
+  "jiffy lube", "midas", "meineke", "maaco", "christian brothers automotive", "big o tires", "tire pros", "napa auto parts", "ace hardware", "true value",
+  // fitness, personal care, education, shipping
+  "anytime fitness", "planet fitness", "orangetheory", "snap fitness", "retro fitness", "f45", "club pilates", "massage envy", "hand & stone", "hand and stone", "european wax center",
+  "great clips", "sport clips", "fantastic sams", "the joint chiropractic", "the ups store", "kumon", "mathnasium", "primrose school", "goddard school", "the learning experience",
+  "sylvan learning", "code ninjas", "the little gym", "cyclebar",
+];
+const FRANCHISE_SET = new Set(FRANCHISE_BRANDS.map(cleanName));
+
 function cleanName(s) {
   s = String(s || '').toLowerCase().replace(/[’'`]/g, '');
   s = s.replace(/\s[-–—|]\s.*$/, '').replace(/\(.*?\)/g, ' ');
@@ -113,7 +139,7 @@ function buildChains() {
     if (custByBiz.has(b.id)) continue;
     const n = cleanName(b.name); if (!n) continue;
     const br = brandOf(n);
-    if (br) { chainKeyOf.set(b.id, br); const i = chainInfo.get(br) || { name: titleCaseName(br), count: 0, known: true }; i.count++; chainInfo.set(br, i); continue; }
+    if (br) { chainKeyOf.set(b.id, br); const i = chainInfo.get(br) || { name: titleCaseName(br), count: 0, known: true, franchise: FRANCHISE_SET.has(br) }; i.count++; chainInfo.set(br, i); continue; }
     if (FREQ_SKIP_CATS.has(b.cat) || GENERIC_NAMES.has(n) || (n.length < 6 && n.split(' ').length < 2)) continue;
     const f = freq.get(n) || { spots: new Set(), ids: [], names: {} };
     f.spots.add(b.lat.toFixed(3) + ',' + b.lon.toFixed(3)); f.ids.push(b.id); f.names[b.name] = (f.names[b.name] || 0) + 1; freq.set(n, f);
@@ -122,13 +148,20 @@ function buildChains() {
     if (f.spots.size < CHAIN_MIN_SITES) continue;
     for (const id of f.ids) chainKeyOf.set(id, n);
     const top = Object.entries(f.names).sort((a, b) => b[1] - a[1])[0][0];
-    chainInfo.set(n, { name: top, count: f.spots.size, known: false });
+    chainInfo.set(n, { name: top, count: f.spots.size, known: false, franchise: false });
   }
 }
 function chainKeyFor(id) { buildChains(); return chainKeyOf.get(id) || ''; }
-function chainTreatedAsProspect(key) { return ((state.prefs || {}).chainOverride || {})[key] === false; }
-// auto-detected chain that you have not overridden
-function autoChain(id) { const k = chainKeyFor(id); return !!k && !chainTreatedAsProspect(k); }
+// Default: corporate-run chains and same-name groups are hidden, franchise brands are prospects.
+// state.prefs.chainOverride[key]: true = hide it, false = prospect it (beats the default).
+function chainHidden(key) {
+  const ov = ((state.prefs || {}).chainOverride || {})[key]; if (ov != null) return !!ov;
+  const i = chainInfo.get(key); return !(i && i.franchise);
+}
+function chainTreatedAsProspect(key) { return !chainHidden(key); }
+// auto-detected chain that is hidden
+function autoChain(id) { const k = chainKeyFor(id); return !!k && chainHidden(k); }
+function isFranchiseBiz(id) { const k = chainKeyFor(id), i = k && chainInfo.get(k); return !!(i && i.franchise); }
 function chainLabel(id) { const k = chainKeyFor(id), i = k && chainInfo.get(k); return i ? i.name + ' · ' + i.count + ' location' + (i.count === 1 ? '' : 's') : ''; }
 
 // ---------- Settings: review what got marked ----------
@@ -140,7 +173,7 @@ function chainCounts() {
 function chainCardHtml() {
   const c = chainCounts();
   return `<div class="card"><h3>Chains &amp; key accounts</h3>
-    <p class="small">Franchises, corporate-run chains and anything with 3 or more locations in your territory are marked as key accounts and hidden from the map, Nearby and day plans. Turn the <b>Key accounts</b> chip in Filters on to see them.</p>
+    <p class="small">Corporate-run chains and anything with 3 or more locations under the same name are marked as key accounts and hidden from the map, Nearby and day plans. Franchise brands where the owner decides (hotels, most fast food, gas stations, gyms) stay on the map as prospects. Turn the <b>Key accounts</b> chip in Filters on to see the hidden ones.</p>
     <p class="small"><b>${c.hidden.toLocaleString()}</b> of ${c.total.toLocaleString()} businesses are hidden · ${c.chains} chains found</p>
     <button class="btn block" id="chainReview">Review chains</button></div>`;
 }
@@ -149,9 +182,9 @@ function chainReviewModal(q) {
   const rows = [...chainInfo.entries()].map(([key, i]) => ({ key, ...i, prospect: chainTreatedAsProspect(key) }))
     .filter(r => !q || r.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   showModal(`<h3>Chains found (${chainInfo.size})</h3>
-    <p class="small">Tap <b>Prospect</b> on any chain whose locations are really owned by local decision makers. They come back on the map. Tap again to hide them.</p>
+    <p class="small">Franchise brands start as <b>Prospect</b> and corporate chains start as <b>Hidden</b>. Tap one to switch it. Locations of a chain you switch to Prospect come back on the map.</p>
     <div class="field"><input id="chainQ" type="search" placeholder="Search chains" value="${esc(q || '')}"></div>
-    <div id="chainList" style="max-height:55vh;overflow:auto">${rows.slice(0, 300).map((r, i) => `<div class="brow" style="margin:4px 0;align-items:center"><span style="flex:1;min-width:0"><b>${esc(r.name)}</b><br><span class="small">${r.count} location${r.count === 1 ? '' : 's'}${r.known ? '' : ' · same name'}</span></span>
+    <div id="chainList" style="max-height:55vh;overflow:auto">${rows.slice(0, 300).map((r, i) => `<div class="brow" style="margin:4px 0;align-items:center"><span style="flex:1;min-width:0"><b>${esc(r.name)}</b><br><span class="small">${r.count} location${r.count === 1 ? '' : 's'}${r.known ? (r.franchise ? ' · franchise' : ' · corporate') : ' · same name'}</span></span>
       <button class="chip ${r.prospect ? 'on' : ''}" data-chainkey="${i}">${r.prospect ? 'Prospect' : 'Hidden'}</button></div>`).join('') || '<div class="small">No chains match.</div>'}</div>
     ${rows.length > 300 ? '<p class="small">Showing the 300 biggest. Search to find others.</p>' : ''}
     <button class="btn block ghost" id="chainDone">Done</button>`);
@@ -161,7 +194,8 @@ function chainReviewModal(q) {
   $('#chainList').onclick = e => {
     const b = e.target.closest('[data-chainkey]'); if (!b) return;
     const r = shown[+b.dataset.chainkey]; const ov = { ...((state.prefs || {}).chainOverride || {}) };
-    if (ov[r.key] === false) delete ov[r.key]; else ov[r.key] = false;
+    const nowHidden = r.prospect, dflt = !r.franchise; // r.prospect is the state before this tap
+    if (nowHidden === dflt) delete ov[r.key]; else ov[r.key] = nowHidden;
     state.prefs = { ...(state.prefs || {}), chainOverride: ov, at: Date.now() }; state.updatedAt = Date.now();
     r.prospect = !r.prospect; b.classList.toggle('on', r.prospect); b.textContent = r.prospect ? 'Prospect' : 'Hidden';
     commit();
