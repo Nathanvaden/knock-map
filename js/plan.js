@@ -89,6 +89,7 @@ function buildPlan(start, n, useFilters) {
   const isDue = b => { const r = rec(b.id); return !!(r && r.followUp && r.followUp <= today); };
   const pool = (useFilters ? filtered() : allBiz()).filter(b => {
     const st = statusOf(b.id), r = rec(b.id);
+    if (isKeyAcct(b.id)) return false;
     if (st === 'sold' || st === 'dead' || inCooldown(b.id)) return false;
     if (isDue(b)) return true;
     if (custByBiz.has(b.id)) return false;

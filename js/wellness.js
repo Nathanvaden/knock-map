@@ -17,14 +17,14 @@ function agoText(t) { const d = daysSince(t); return d <= 0 ? 'today' : d === 1 
 // Key accounts belong to the enterprise team: no check-ins, no pitching, not in any plan.
 // The Bay Alarm import marks some as KEY; a toggle on the record (r.keyAccount) overrides that either way.
 function isKeyAcct(id) {
-  const c = custByBiz.get(id); if (!c) return false;
-  const r = rec(id); if (r && r.keyAccount != null) return !!r.keyAccount;
-  return c.kind === 'KEY';
+  const r = rec(id); if (r && r.keyAccount != null) return !!r.keyAccount; // your own toggle always wins
+  const c = custByBiz.get(id); if (c) return c.kind === 'KEY';
+  return autoChain(id); // chains, franchises, 3+ locations
 }
 function keyToggleHtml(id) {
   const k = isKeyAcct(id);
   return `<div class="fu-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;${k ? 'background:#f1f5f9;border-color:#cbd5e1' : ''}">
-    <div><div class="lbl" style="margin:0">Key account</div><div class="small">${k ? 'Enterprise team handles this one. Hands off.' : 'Turn on if the enterprise team owns it.'}</div></div>
+    <div><div class="lbl" style="margin:0">Key account</div><div class="small">${k ? (custByBiz.has(id) ? 'Enterprise team handles this one. Hands off.' : 'Chain / corporate. Hands off.' + (chainKeyFor(id) && !(rec(id) || {}).keyAccount ? ' (' + esc(chainLabel(id)) + ')' : '')) : 'Turn on if the enterprise team or corporate owns it.'}</div></div>
     <button class="btn ${k ? 'primary' : ''}" data-well="key" style="min-width:64px">${k ? 'On' : 'Off'}</button></div>`;
 }
 
@@ -95,7 +95,7 @@ function logWellness(id, kind) {
 $('#sheet').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || !current || !t.dataset.well) return;
   const id = current, w = t.dataset.well;
-  if (w === 'key') { const r = touch(id); r.keyAccount = !isKeyAcct(id); commit(); renderSheet({ tab: 'checkin' }); toast(r.keyAccount ? 'Marked as a key account. Hands off.' : 'Key account turned off'); return; }
+  if (w === 'key') { const r = touch(id); r.keyAccount = !isKeyAcct(id); commit(); renderSheet(); toast(r.keyAccount ? 'Marked as a key account. Hands off.' : 'Key account turned off'); return; }
   if (w === 'ok' || w === 'concern') return logWellness(id, w);
   if (w === 'due') {
     const r = touch(id); r.checkDue = t.dataset.days === 'clear' ? '' : addDays(+t.dataset.days);

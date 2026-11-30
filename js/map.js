@@ -67,7 +67,7 @@ function drawMarkers() {
     const cool = inCooldown(b.id);
     const cust = custByBiz.has(b.id);
     const hot = st === 'quote'; // quotes to build stand out like permits
-    const style = { radius: id_is(b.id) ? r + 5 : hot ? r + 3 : cust ? r + 1 : r, fillColor: cust && st === 'new' ? (wellnessFill(b.id) || '#ffffff') : col, color: id_is(b.id) ? '#0f172a' : hot ? '#fff' : cust ? '#ee2e24' : cool ? 'rgba(15,23,42,.2)' : 'rgba(15,23,42,.55)', weight: id_is(b.id) ? 3 : hot ? 3 : cust ? 3 : 1, fillOpacity: cool ? 0.25 : hot ? 1 : 0.95, renderer };
+    const style = { radius: id_is(b.id) ? r + 5 : hot ? r + 3 : cust ? r + 1 : r, fillColor: isKeyAcct(b.id) ? '#64748b' : cust && st === 'new' ? (wellnessFill(b.id) || '#ffffff') : col, color: id_is(b.id) ? '#0f172a' : hot ? '#fff' : cust ? '#ee2e24' : cool ? 'rgba(15,23,42,.2)' : 'rgba(15,23,42,.55)', weight: id_is(b.id) ? 3 : hot ? 3 : cust ? 3 : 1, fillOpacity: cool ? 0.25 : hot ? 1 : 0.95, renderer };
     let m = markers.get(b.id);
     if (!m) { m = L.circleMarker([b.lat, b.lon], style).addTo(map); m.on('click', () => openBiz(b.id)); markers.set(b.id, m); }
     else { m.setStyle(style); m.setRadius(style.radius); m.setLatLng([b.lat, b.lon]); }
@@ -151,4 +151,4 @@ function filtered() {
     return true;
   });
 }
-function filterActive() { return filters.statuses.size || filters.cats.size || filters.zips.size || filters.planOnly || !filters.permits || !filters.customers || !filters.resCustomers || !filters.keyAccts || !filters.leases || !filters.sites; }
+function filterActive() { return filters.statuses.size || filters.cats.size || filters.zips.size || filters.planOnly || !filters.permits || !filters.customers || !filters.resCustomers || filters.keyAccts || !filters.leases || !filters.sites; }
