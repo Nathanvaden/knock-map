@@ -93,7 +93,7 @@ function allBiz() {
   return out.map(b => { const r = state.records[b.id]; return r && r.rename ? Object.assign({}, b, { name: r.rename, origName: b.name }) : b; });
 }
 let bizIndex = new Map();
-function reindex() { bizIndex = new Map(allBiz().map(b => [b.id, b])); if (typeof reindexCustomers === 'function') reindexCustomers(); }
+function reindex() { bizIndex = new Map(allBiz().map(b => [b.id, b])); if (typeof resetChains === 'function') resetChains(); if (typeof reindexCustomers === 'function') reindexCustomers(); }
 function rec(id) { return state.records[id]; }
 function statusOf(id) { const r = rec(id); return (r && r.status) || 'new'; }
 function cooldownDays() { const p = state.prefs || {}; return p.cooldownDays != null ? +p.cooldownDays : 60; }

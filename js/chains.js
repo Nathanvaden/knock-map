@@ -113,12 +113,15 @@ function cleanName(s) {
 const BRAND_CLEAN = [...new Set([...CHAIN_BRANDS, ...CHAIN_STRICT].map(cleanName))];
 const BRAND_SET = new Set(BRAND_CLEAN);
 const STRICT_SET = new Set(CHAIN_STRICT.map(cleanName));
+// brands grouped by first word, so a name is only compared against the few brands that could match it
+const BRAND_BY_WORD = new Map();
+for (const b of BRAND_CLEAN) { const w = b.split(' ')[0]; if (!BRAND_BY_WORD.has(w)) BRAND_BY_WORD.set(w, []); BRAND_BY_WORD.get(w).push(b); }
 function brandOf(n) {
   if (!n) return '';
   if (BRAND_SET.has(n) && !STRICT_SET.has(n)) return n;
   // longest brand first so "courtyard by marriott" wins over "courtyard"
   let best = '';
-  for (const b of BRAND_CLEAN) {
+  for (const b of (BRAND_BY_WORD.get(n.split(' ')[0]) || [])) {
     if (b.length <= best.length) continue;
     if (n === b) { best = b; continue; }
     if (!n.startsWith(b + ' ')) continue;
@@ -130,10 +133,12 @@ function brandOf(n) {
 function titleCaseName(s) { return s.replace(/\b([a-z])/g, m => m.toUpperCase()); }
 
 let chainSig = '', chainKeyOf = new Map(), chainInfo = new Map(); // id -> chain key; key -> { name, count, known }
+// The index is rebuilt only after the business list changes (reindex() calls resetChains), never per lookup.
+function resetChains() { chainSig = ''; }
 function buildChains() {
-  const list = allBiz(), sig = list.length + ':' + Object.keys(state.customers || {}).length;
-  if (sig === chainSig) return;
-  chainSig = sig; chainKeyOf = new Map(); chainInfo = new Map();
+  if (chainSig) return;
+  const list = allBiz();
+  chainSig = 'ok'; chainKeyOf = new Map(); chainInfo = new Map();
   const freq = new Map(); // cleaned name -> { spots:Set, ids:[], names:{} }
   for (const b of list) {
     if (custByBiz.has(b.id)) continue;

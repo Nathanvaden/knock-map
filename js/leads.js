@@ -362,7 +362,7 @@ const SERVICE_KINDS = [
   { k: 'access', label: 'Access control', re: /ACCESS/i },
 ];
 let custByBiz = new Map();
-function reindexCustomers() { custByBiz = new Map(); for (const c of Object.values(state.customers || {})) if (c.bizId) custByBiz.set(c.bizId, c); }
+function reindexCustomers() { if (typeof resetChains === 'function') resetChains(); custByBiz = new Map(); for (const c of Object.values(state.customers || {})) if (c.bizId) custByBiz.set(c.bizId, c); }
 function customerOf(id) { return custByBiz.get(id); }
 // residential (RES) and employee (EMP) accounts only come in when "Include residential accounts" is checked on import
 const isResCustomer = c => !!c && /^(RES|EMP)$/.test(c.kind || '');
