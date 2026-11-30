@@ -14,6 +14,20 @@ function openConcerns(id) { return checksOf(id).filter(c => c.s === 'concern' &&
 function daysSince(t) { return Math.floor((Date.now() - t) / 864e5); }
 function agoText(t) { const d = daysSince(t); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 60 ? d + ' days ago' : d < 365 ? Math.round(d / 30) + ' months ago' : (Math.round(d / 36.5) / 10) + ' years ago'; }
 
+// Key accounts belong to the enterprise team: no check-ins, no pitching, not in any plan.
+// The Bay Alarm import marks some as KEY; a toggle on the record (r.keyAccount) overrides that either way.
+function isKeyAcct(id) {
+  const c = custByBiz.get(id); if (!c) return false;
+  const r = rec(id); if (r && r.keyAccount != null) return !!r.keyAccount;
+  return c.kind === 'KEY';
+}
+function keyToggleHtml(id) {
+  const k = isKeyAcct(id);
+  return `<div class="fu-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;${k ? 'background:#f1f5f9;border-color:#cbd5e1' : ''}">
+    <div><div class="lbl" style="margin:0">Key account</div><div class="small">${k ? 'Enterprise team handles this one. Hands off.' : 'Turn on if the enterprise team owns it.'}</div></div>
+    <button class="btn ${k ? 'primary' : ''}" data-well="key" style="min-width:64px">${k ? 'On' : 'Off'}</button></div>`;
+}
+
 // 'concern' (open concern), 'ok' (checked recently), 'stale' (checked a while ago) or 'never'
 function wellState(id) {
   if (openConcerns(id).length) return 'concern';
@@ -22,7 +36,7 @@ function wellState(id) {
   return daysSince(l.t) <= WELL_FRESH_DAYS ? 'ok' : 'stale';
 }
 // pin fill for customers that haven't had a sales visit logged
-function wellnessFill(id) { const s = wellState(id); return s === 'concern' ? '#f59e0b' : s === 'ok' ? '#86efac' : null; }
+function wellnessFill(id) { if (isKeyAcct(id)) return '#64748b'; const s = wellState(id); return s === 'concern' ? '#f59e0b' : s === 'ok' ? '#86efac' : null; }
 
 function wellPill(id) {
   const s = wellState(id), l = lastCheck(id), n = openConcerns(id).length;
@@ -33,6 +47,7 @@ function wellPill(id) {
 
 // ---------- the Check-in tab on a customer's sheet ----------
 function wellnessTabHtml(id, r) {
+  if (isKeyAcct(id)) return '<div class="empty"><b>Key account</b>The enterprise team handles this customer, so there is nothing to log here. Switch Key account off above if that changes.</div>';
   const cs = checksOf(id).reverse(), open = cs.filter(c => c.s === 'concern' && !c.resolved), today = todayStr();
   const due = r.checkDue || '';
   let h = `<div class="sec-label"><span>Log a check-in</span></div>
@@ -80,6 +95,7 @@ function logWellness(id, kind) {
 $('#sheet').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || !current || !t.dataset.well) return;
   const id = current, w = t.dataset.well;
+  if (w === 'key') { const r = touch(id); r.keyAccount = !isKeyAcct(id); commit(); renderSheet({ tab: 'checkin' }); toast(r.keyAccount ? 'Marked as a key account. Hands off.' : 'Key account turned off'); return; }
   if (w === 'ok' || w === 'concern') return logWellness(id, w);
   if (w === 'due') {
     const r = touch(id); r.checkDue = t.dataset.days === 'clear' ? '' : addDays(+t.dataset.days);
@@ -100,13 +116,13 @@ $('#sheet').addEventListener('change', e => {
 function wellnessPlanHtml() {
   const today = todayStr(), concerns = [], due = [];
   for (const id in state.records) {
-    const b = bizIndex.get(id); if (!b || !custByBiz.has(id)) continue;
+    const b = bizIndex.get(id); if (!b || !custByBiz.has(id) || isKeyAcct(id)) continue;
     const oc = openConcerns(id); if (oc.length) concerns.push({ b, oc });
     const r = state.records[id]; if (r.checkDue && r.checkDue <= today) due.push({ b, r });
   }
   concerns.sort((a, b) => a.oc[0].t - b.oc[0].t);
   due.sort((a, b) => a.r.checkDue.localeCompare(b.r.checkDue));
-  const custs = Object.values(state.customers || {}).filter(c => c.bizId && bizIndex.has(c.bizId));
+  const custs = Object.values(state.customers || {}).filter(c => c.bizId && bizIndex.has(c.bizId) && !isKeyAcct(c.bizId));
   const never = custs.filter(c => !lastCheck(c.bizId)).length;
   let h = '';
   if (concerns.length) h += `<h2 class="sec warn">Customer concerns to follow up (${concerns.length})</h2>` + concerns.map(({ b, oc }) => `<div class="item" data-id="${b.id}"><span class="pin" style="background:${WELL_COLOR.concern}"></span>

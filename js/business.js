@@ -30,11 +30,12 @@ function renderSheet(opts = {}) {
   const photos = (r.photos || []).filter(p => !p.appt);
   // ---- header (always visible) ----
   let h = `<div class="sh-title"><h3>${esc(b.name)} <button class="editname" data-act="rename" aria-label="Edit name">✎ Edit</button></h3><button class="closex" data-act="close" aria-label="Close">${ICON('x')}</button></div>
-  <div class="meta">${isCust ? wellPill(id) : `<span class="pill" style="--c:${S[st].color}">${S[st].label}</span>`}
+  <div class="meta">${isCust ? (isKeyAcct(id) ? '<span class="pill" style="--c:#64748b">Key account · hands off</span>' : wellPill(id)) : `<span class="pill" style="--c:${S[st].color}">${S[st].label}</span>`}
    &nbsp;${esc(b.cat)}${b.type ? ' · ' + esc(b.type) : ''}${d ? ' · ' + d : ''}<br>${esc(addr || 'No address on file')} · ${esc(b.zip || '')}
    ${lastV && !isCust ? '<br>Last visit: ' + fmtWhen(lastV.t) + ' (' + S[lastV.s].label + ')' : ''}
    ${inCooldown(id) && !isCust ? '<br><b>Cooling off</b> until ' + new Date(inCooldown(id)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '. Skipped in day plans till then.' : ''}</div>
   ${custBoxHtml(id)}
+  ${isCust ? keyToggleHtml(id) : ''}
   <div class="actions">
     <a href="${navUrl}" target="_blank" rel="noopener">${ICON('nav')}Directions</a>
     ${phone ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">${ICON('phone')}Call</a>` : ''}

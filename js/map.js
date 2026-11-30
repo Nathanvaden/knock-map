@@ -6,7 +6,7 @@ let map, renderer, markers = new Map(), meMarker, meCircle, zipLayer, baseStreet
 function renderLegend() {
   const el = $('#legend'); if (!el) return;
   const open = settings.legendOpen !== false;
-  el.innerHTML = open ? `<button class="lg-x" id="lgToggle" aria-label="Hide key">Key ▾</button>${STATUSES.map(s => `<div><i style="background:${s.color}${s.k === 'quote' ? ';border:2px solid #fff;box-shadow:0 0 0 1px ' + s.color : ''}"></i>${s.label}</div>`).join('')}<div><i style="background:#f97316;border:2px solid #fff;box-shadow:0 0 0 1px #f97316"></i>Permit</div><div><i style="background:#ef5b5f;opacity:.3"></i>Cooling off</div><div><i style="background:#fff;border:2px solid #ee2e24"></i>Bay Alarm customer</div><div><i style="background:#86efac;border:2px solid #ee2e24"></i>Customer, checked</div><div><i style="background:#f59e0b;border:2px solid #ee2e24"></i>Customer, open concern</div><div><i style="background:#0891b2;border-radius:3px"></i>For lease</div><div><i style="background:#eab308;border-radius:3px"></i>Construction site</div>` : '<button class="lg-x" id="lgToggle">Key ▸</button>';
+  el.innerHTML = open ? `<button class="lg-x" id="lgToggle" aria-label="Hide key">Key ▾</button>${STATUSES.map(s => `<div><i style="background:${s.color}${s.k === 'quote' ? ';border:2px solid #fff;box-shadow:0 0 0 1px ' + s.color : ''}"></i>${s.label}</div>`).join('')}<div><i style="background:#f97316;border:2px solid #fff;box-shadow:0 0 0 1px #f97316"></i>Permit</div><div><i style="background:#ef5b5f;opacity:.3"></i>Cooling off</div><div><i style="background:#fff;border:2px solid #ee2e24"></i>Bay Alarm customer</div><div><i style="background:#86efac;border:2px solid #ee2e24"></i>Customer, checked</div><div><i style="background:#f59e0b;border:2px solid #ee2e24"></i>Customer, open concern</div><div><i style="background:#64748b;border:2px solid #ee2e24"></i>Key account (hands off)</div><div><i style="background:#0891b2;border-radius:3px"></i>For lease</div><div><i style="background:#eab308;border-radius:3px"></i>Construction site</div>` : '<button class="lg-x" id="lgToggle">Key ▸</button>';
   $('#lgToggle').onclick = () => { settings.legendOpen = !open; saveLocalSoon(); renderLegend(); };
 }
 function initMap() {
@@ -139,6 +139,7 @@ function filtered() {
     if (plan && !plan.has(b.id)) return false;
     if (!filters.customers && custByBiz.has(b.id)) return false;
     if (!filters.resCustomers && isResCustomer(custByBiz.get(b.id))) return false;
+    if (!filters.keyAccts && isKeyAcct(b.id)) return false;
     if (filters.statuses.size && !filters.statuses.has(statusOf(b.id))) return false;
     if (filters.cats.size && !filters.cats.has(b.cat)) return false;
     if (filters.zips.size && !filters.zips.has(b.zip)) return false;
@@ -150,4 +151,4 @@ function filtered() {
     return true;
   });
 }
-function filterActive() { return filters.statuses.size || filters.cats.size || filters.zips.size || filters.planOnly || !filters.permits || !filters.customers || !filters.resCustomers || !filters.leases || !filters.sites; }
+function filterActive() { return filters.statuses.size || filters.cats.size || filters.zips.size || filters.planOnly || !filters.permits || !filters.customers || !filters.resCustomers || !filters.keyAccts || !filters.leases || !filters.sites; }
