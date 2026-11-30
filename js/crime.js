@@ -107,7 +107,7 @@ function crimeCardHtml() {
    <div class="row"><button class="btn" id="crimeRefresh">Check now</button> <button class="btn ghost" id="crimeManual">Add one by hand</button></div></div>`;
 }
 document.addEventListener('click', e => {
-  if (e.target.closest('#crimeRefresh')) { toast('Checking…'); loadCrimeFeed(true).then(() => { toast('Done'); renderSettings && renderSettings(); }); }
+  if (e.target.closest('#crimeRefresh')) { toast('Checking…'); loadCrimeFeed(true).then(() => { const f = crimeFeedInfo; toast(!f ? 'Could not reach the feed. Is sync on?' : f.none ? 'No sweep has run yet. The first one is running now, check back in 15 minutes.' : f.added ? f.added + ' new crime pins added' : 'Up to date, nothing new'); renderSettings(); }); }
   else if (e.target.closest('#crimeManual')) crimeTypeModal();
 });
 
