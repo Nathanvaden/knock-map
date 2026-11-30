@@ -5,7 +5,7 @@
 function openBiz(id, opts = {}) {
   const b = bizIndex.get(id); if (!b) return;
   currentPermit = null; currentLease = null;
-  if (current !== id) sheetTab = (rec(id) || {}).activeAppt ? 'appt' : 'visit';
+  if (current !== id) sheetTab = (rec(id) || {}).activeAppt ? 'appt' : custByBiz.has(id) ? 'checkin' : 'visit';
   const prev = current; current = id;
   if (prev && markers.get(prev)) drawMarkers(); else drawMarkers();
   renderSheet(opts);
@@ -19,6 +19,8 @@ function renderSheet(opts = {}) {
   const id = current, b = bizIndex.get(id); if (!b) return closeSheet();
   if (opts.tab) sheetTab = opts.tab;
   if (opts.openDetails) sheetTab = 'details';
+  const isCust = custByBiz.has(id);
+  if (sheetTab === 'checkin' && !isCust) sheetTab = 'visit';
   const r = rec(id) || {}; const st = statusOf(id); const g = r.g || {};
   const phone = r.phone || g.phone || b.phone; const web = g.web || r.webCard || b.web;
   const addr = g.addr || r.addrCard || [b.addr, b.city].filter(Boolean).join(', ');
@@ -28,10 +30,10 @@ function renderSheet(opts = {}) {
   const photos = (r.photos || []).filter(p => !p.appt);
   // ---- header (always visible) ----
   let h = `<div class="sh-title"><h3>${esc(b.name)} <button class="editname" data-act="rename" aria-label="Edit name">✎ Edit</button></h3><button class="closex" data-act="close" aria-label="Close">${ICON('x')}</button></div>
-  <div class="meta"><span class="pill" style="--c:${S[st].color}">${S[st].label}</span>
+  <div class="meta">${isCust ? wellPill(id) : `<span class="pill" style="--c:${S[st].color}">${S[st].label}</span>`}
    &nbsp;${esc(b.cat)}${b.type ? ' · ' + esc(b.type) : ''}${d ? ' · ' + d : ''}<br>${esc(addr || 'No address on file')} · ${esc(b.zip || '')}
-   ${lastV ? '<br>Last visit: ' + fmtWhen(lastV.t) + ' (' + S[lastV.s].label + ')' : ''}
-   ${inCooldown(id) ? '<br><b>Cooling off</b> until ' + new Date(inCooldown(id)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '. Skipped in day plans till then.' : ''}</div>
+   ${lastV && !isCust ? '<br>Last visit: ' + fmtWhen(lastV.t) + ' (' + S[lastV.s].label + ')' : ''}
+   ${inCooldown(id) && !isCust ? '<br><b>Cooling off</b> until ' + new Date(inCooldown(id)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '. Skipped in day plans till then.' : ''}</div>
   ${custBoxHtml(id)}
   <div class="actions">
     <a href="${navUrl}" target="_blank" rel="noopener">${ICON('nav')}Directions</a>
@@ -40,11 +42,14 @@ function renderSheet(opts = {}) {
     <a href="https://www.google.com/search?q=${encodeURIComponent(b.name + ' ' + (b.city || ''))}" target="_blank" rel="noopener">${ICON('search')}Google</a>
   </div>
   <div class="stabs" role="tablist">
-    <button data-stab="visit" class="${sheetTab === 'visit' ? 'on' : ''}">Visit</button>
+    ${isCust ? `<button data-stab="checkin" class="${sheetTab === 'checkin' ? 'on' : ''}">Check-in${openConcerns(id).length ? ' <span class="cnt warn">' + openConcerns(id).length + '</span>' : ''}</button>` : ''}
+    <button data-stab="visit" class="${sheetTab === 'visit' ? 'on' : ''}">${isCust ? 'Sales' : 'Visit'}</button>
     <button data-stab="appt" class="${sheetTab === 'appt' ? 'on' : ''}">Appt${r.activeAppt ? ' <span class="cnt live">●</span>' : (r.appts || []).length ? ` <span class="cnt">${r.appts.length}</span>` : ''}</button>
-    <button data-stab="notes" class=""${sheetTab === 'notes' ? 'on' : ''}">Notes &amp; photos${photos.length ? ` <span class="cnt">${photos.length}</span>` : (r.notes || (r.noteLog || []).length) ? ' <span class="cnt">•</span>' : ''}</button>
+    <button data-stab="notes" class="${sheetTab === 'notes' ? 'on' : ''}">Notes &amp; photos${photos.length ? ` <span class="cnt">${photos.length}</span>` : (r.notes || (r.noteLog || []).length) ? ' <span class="cnt">•</span>' : ''}</button>
     <button data-stab="details" class="${sheetTab === 'details' ? 'on' : ''}">Details</button>
   </div>`;
+  // ---- Check-in tab (customers only) ----
+  if (sheetTab === 'checkin') h += wellnessTabHtml(id, r);
   // ---- Visit tab ----
   if (sheetTab === 'visit') {
     const vs = (r.visits || []).slice().reverse();

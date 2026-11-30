@@ -12,8 +12,9 @@ function dayEntries(day) {
     const pics = (r.photos || []).filter(p => !p.appt && ymd(new Date(p.t)) === day);
     const qn = (r.noteLog || []).filter(n => ymd(new Date(n.t)) === day);
     const ap = (r.appts || []).filter(a => ymd(new Date(a.t)) === day);
-    if (!vs.length && !cards.length && !pics.length && !qn.length && !ap.length) continue;
-    out.push({ b, r, vs, cards, pics, qn, ap, first: Math.min(...vs.map(v => v.t), ...cards.map(c => c.t), ...pics.map(p => p.t), ...qn.map(n => n.t), ...ap.map(a => a.t)) });
+    const wc = (r.checks || []).filter(c => ymd(new Date(c.t)) === day);
+    if (!vs.length && !cards.length && !pics.length && !qn.length && !ap.length && !wc.length) continue;
+    out.push({ b, r, vs, cards, pics, qn, ap, wc, first: Math.min(...vs.map(v => v.t), ...cards.map(c => c.t), ...pics.map(p => p.t), ...qn.map(n => n.t), ...ap.map(a => a.t), ...wc.map(c => c.t)) });
   }
   return out.sort((a, b) => a.first - b.first);
 }
@@ -34,6 +35,7 @@ function entryText(e) {
   const futs = (r.futures || []).filter(f => f.t && ymd(new Date(f.t)) === ymd(new Date(e.first)));
   for (const f of futs) L.push(`Future proposal: ${f.venue}${f.revisit ? ', revisit ' + fmtDate(f.revisit) : ''}${f.monthly ? ', est. ' + money(f.monthly) + '/mo' : ''}${f.notes ? ' - ' + f.notes : ''}`);
   for (const a of (e.ap || [])) L.push(apptText(a, r));
+  if (e.wc && e.wc.length) L.push(...wellnessLines(r, ymd(new Date(e.wc[0].t))));
   if (e.qn && e.qn.length) { L.push('Notes from today:'); for (const n of e.qn) L.push('  ' + new Date(n.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' - ' + n.text); }
   if (r.notes) L.push('Notes: ' + r.notes);
   if (e.pics && e.pics.length) L.push(`Walkthrough photos: ${e.pics.length}` + (e.pics.some(p => p.caption) ? ' (' + e.pics.filter(p => p.caption).map(p => p.caption).join('; ') + ')' : ''));

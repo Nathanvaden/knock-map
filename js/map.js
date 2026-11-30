@@ -6,7 +6,7 @@ let map, renderer, markers = new Map(), meMarker, meCircle, zipLayer, baseStreet
 function renderLegend() {
   const el = $('#legend'); if (!el) return;
   const open = settings.legendOpen !== false;
-  el.innerHTML = open ? `<button class="lg-x" id="lgToggle" aria-label="Hide key">Key ▾</button>${STATUSES.map(s => `<div><i style="background:${s.color}${s.k === 'quote' ? ';border:2px solid #fff;box-shadow:0 0 0 1px ' + s.color : ''}"></i>${s.label}</div>`).join('')}<div><i style="background:#f97316;border:2px solid #fff;box-shadow:0 0 0 1px #f97316"></i>Permit</div><div><i style="background:#ef5b5f;opacity:.3"></i>Cooling off</div><div><i style="background:#fff;border:2px solid #ee2e24"></i>Bay Alarm customer</div><div><i style="background:#0891b2;border-radius:3px"></i>For lease</div><div><i style="background:#eab308;border-radius:3px"></i>Construction site</div>` : '<button class="lg-x" id="lgToggle">Key ▸</button>';
+  el.innerHTML = open ? `<button class="lg-x" id="lgToggle" aria-label="Hide key">Key ▾</button>${STATUSES.map(s => `<div><i style="background:${s.color}${s.k === 'quote' ? ';border:2px solid #fff;box-shadow:0 0 0 1px ' + s.color : ''}"></i>${s.label}</div>`).join('')}<div><i style="background:#f97316;border:2px solid #fff;box-shadow:0 0 0 1px #f97316"></i>Permit</div><div><i style="background:#ef5b5f;opacity:.3"></i>Cooling off</div><div><i style="background:#fff;border:2px solid #ee2e24"></i>Bay Alarm customer</div><div><i style="background:#86efac;border:2px solid #ee2e24"></i>Customer, checked</div><div><i style="background:#f59e0b;border:2px solid #ee2e24"></i>Customer, open concern</div><div><i style="background:#0891b2;border-radius:3px"></i>For lease</div><div><i style="background:#eab308;border-radius:3px"></i>Construction site</div>` : '<button class="lg-x" id="lgToggle">Key ▸</button>';
   $('#lgToggle').onclick = () => { settings.legendOpen = !open; saveLocalSoon(); renderLegend(); };
 }
 function initMap() {
@@ -67,7 +67,7 @@ function drawMarkers() {
     const cool = inCooldown(b.id);
     const cust = custByBiz.has(b.id);
     const hot = st === 'quote'; // quotes to build stand out like permits
-    const style = { radius: id_is(b.id) ? r + 5 : hot ? r + 3 : cust ? r + 1 : r, fillColor: cust && st === 'new' ? '#ffffff' : col, color: id_is(b.id) ? '#0f172a' : hot ? '#fff' : cust ? '#ee2e24' : cool ? 'rgba(15,23,42,.2)' : 'rgba(15,23,42,.55)', weight: id_is(b.id) ? 3 : hot ? 3 : cust ? 3 : 1, fillOpacity: cool ? 0.25 : hot ? 1 : 0.95, renderer };
+    const style = { radius: id_is(b.id) ? r + 5 : hot ? r + 3 : cust ? r + 1 : r, fillColor: cust && st === 'new' ? (wellnessFill(b.id) || '#ffffff') : col, color: id_is(b.id) ? '#0f172a' : hot ? '#fff' : cust ? '#ee2e24' : cool ? 'rgba(15,23,42,.2)' : 'rgba(15,23,42,.55)', weight: id_is(b.id) ? 3 : hot ? 3 : cust ? 3 : 1, fillOpacity: cool ? 0.25 : hot ? 1 : 0.95, renderer };
     let m = markers.get(b.id);
     if (!m) { m = L.circleMarker([b.lat, b.lon], style).addTo(map); m.on('click', () => openBiz(b.id)); markers.set(b.id, m); }
     else { m.setStyle(style); m.setRadius(style.radius); m.setLatLng([b.lat, b.lon]); }
