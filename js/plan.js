@@ -5,7 +5,7 @@
 let listLimit = 100;
 function renderList() {
   const sort = $('#sortSel').value;
-  let list = filtered().filter(b => filters.q || filters.statuses.has('booted') || !inCooldown(b.id)).map(b => ({ b, d: me ? dist(me.lat, me.lon, b.lat, b.lon) : null, r: rec(b.id) }));
+  let list = filtered().filter(b => filters.q || (filters.statuses.size === STATUSES.length - 1 && !filters.statuses.has('booted')) || !inCooldown(b.id)).map(b => ({ b, d: me ? dist(me.lat, me.lon, b.lat, b.lon) : null, r: rec(b.id) }));
   if (sort === 'dist' && me) list.sort((x, y) => x.d - y.d);
   else if (sort === 'recent') list = list.filter(x => x.r && x.r.visits && x.r.visits.length).sort((x, y) => y.r.visits[y.r.visits.length - 1].t - x.r.visits[x.r.visits.length - 1].t);
   else list.sort((x, y) => x.b.name.localeCompare(y.b.name));

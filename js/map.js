@@ -140,9 +140,10 @@ function filtered() {
     if (!filters.customers && custByBiz.has(b.id)) return false;
     if (!filters.resCustomers && isResCustomer(custByBiz.get(b.id))) return false;
     if (!filters.keyAccts && isKeyAcct(b.id)) return false;
-    if (filters.statuses.size && !filters.statuses.has(statusOf(b.id))) return false;
-    if (filters.cats.size && !filters.cats.has(b.cat)) return false;
-    if (filters.zips.size && !filters.zips.has(b.zip)) return false;
+    // these three sets hold what you turned OFF; every chip starts on
+    if (filters.statuses.has(statusOf(b.id))) return false;
+    if (filters.cats.has(b.cat)) return false;
+    if (filters.zips.has(b.zip)) return false;
     if (q) {
       const r = rec(b.id);
       const hay = (b.name + ' ' + (b.origName || '') + ' ' + (b.addr || '') + ' ' + (b.type || '') + ' ' + (r ? [r.dm, r.notes, r.provider].join(' ') : '')).toLowerCase();
