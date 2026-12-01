@@ -63,7 +63,7 @@ async function crimeAddress(id) {
 let crimeFeedInfo = null;
 async function loadCrimeFeed(force) {
   if (!syncReady()) return;
-  if (!force && settings.crimeFeedAt && Date.now() - settings.crimeFeedAt < 3600e3) return;
+  if (!force && settings.crimeFeedAt && Date.now() - settings.crimeFeedAt < 3600e3) { crimeFeedInfo = crimeFeedInfo || settings.crimeFeedInfo || null; if (crimeFeedInfo) return; }
   try {
     const r = await gh('crime-feed.json'); if (r.status === 404) { crimeFeedInfo = { none: true }; return; }
     if (!r.ok) return;
@@ -81,7 +81,7 @@ async function loadCrimeFeed(force) {
       added++;
     }
     crimeFeedInfo = { sweepAt: feed.sweepAt, count: (feed.items || []).length, added };
-    settings.crimeFeedAt = Date.now(); saveLocalSoon && saveLocalSoon();
+    settings.crimeFeedAt = Date.now(); settings.crimeFeedInfo = crimeFeedInfo; saveLocalSoon && saveLocalSoon();
     if (added) { state.updatedAt = Date.now(); await commit(); }
     geocodeCrimes();
   } catch (e) { console.warn('crime feed', e); }
@@ -93,7 +93,8 @@ async function geocodeCrimes() {
     for (const c of Object.values(state.crimes || {})) {
       if (c.lat != null || c.geoFail || c.status === 'gone' || !c.addr) continue;
       let hit; try { hit = await geocodeAddress({ addr: c.addr, city: c.city, zip: c.zip }); } catch (e) { break; }
-      if (!hit) c.geoFail = true; else { c.lat = +hit.lat.toFixed(6); c.lon = +hit.lon.toFixed(6); const z = zipOf(c.lat, c.lon); if (z && !c.zip) c.zip = z.zip; }
+      // news pins: a road-only guess or a spot outside the territory is worse than no pin
+      if (!hit || (c.auto && (hit.approx || !zipOf(hit.lat, hit.lon)))) c.geoFail = true; else { c.lat = +hit.lat.toFixed(6); c.lon = +hit.lon.toFixed(6); const z = zipOf(c.lat, c.lon); if (z && !c.zip) c.zip = z.zip; }
       c.updatedAt = state.updatedAt = Date.now(); await commit();
       await new Promise(z => setTimeout(z, 1100));
     }
