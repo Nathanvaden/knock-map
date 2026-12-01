@@ -95,6 +95,10 @@ $('#sheet').addEventListener('click', e => {
   else if (t.dataset.xbizc) { switchView('map'); openBiz(t.dataset.xbizc, { fly: true }); }
 });
 
+// coming back to the app: refresh if it's stale or the last try failed
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadCityCrime(cityState === 'error'); });
+window.addEventListener('online', () => loadCityCrime(cityState === 'error'));
+
 // ---------- the two choices ----------
 function cityControlsHtml() {
   const chip = (key, val, label, on) => `<button class="chip ${on ? 'on' : ''}" data-cityset="${key}" data-val="${val}">${label}</button>`;

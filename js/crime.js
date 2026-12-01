@@ -103,12 +103,12 @@ function crimeCardHtml() {
   const n = liveCrimes(30).length, f = crimeFeedInfo;
   const st = !syncReady() ? 'Turn on sync so the daily sweep can reach this app.' : f && f.none ? 'No sweep has run yet.' : f && f.sweepAt ? 'Last sweep ' + new Date(f.sweepAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : 'Checking…';
   return `<div class="card"><h3>Crime reports</h3>
-   <p class="small">Found automatically once a day from police releases and local news, then added as pins with a source link. ${n} in the last 30 days. ${st} Delete any pin that is wrong.</p>
+   <p class="small">Found automatically once a day from police releases and local news, then added as pins with a source link. ${n} news and hand-added pins in the last 30 days. ${st} Delete any pin that is wrong.</p>
    ${typeof cityControlsHtml === 'function' ? `<p class="small"><b>Peoria</b> comes straight from city police data. ${cityStatus()} Other areas only show crimes found in news and police releases, so an empty area does not mean no crime.</p>${cityControlsHtml()}` : ''}
    <div class="row" style="margin-top:10px"><button class="btn" id="crimeRefresh">Check now</button> <button class="btn ghost" id="crimeManual">Add one by hand</button></div></div>`;
 }
 document.addEventListener('click', e => {
-  if (e.target.closest('#crimeRefresh')) { toast('Checking…'); loadCrimeFeed(true).then(() => { const f = crimeFeedInfo; toast(!f ? 'Could not reach the feed. Is sync on?' : f.none ? 'No sweep has run yet. The first one is running now, check back in 15 minutes.' : f.added ? f.added + ' new crime pins added' : 'Up to date, nothing new'); renderSettings(); }); }
+  if (e.target.closest('#crimeRefresh')) { toast('Checking…'); if (typeof loadCityCrime === 'function') loadCityCrime(true); loadCrimeFeed(true).then(() => { const f = crimeFeedInfo; toast(!f ? 'Could not reach the feed. Is sync on?' : f.none ? 'No sweep has run yet. The first one is running now, check back in 15 minutes.' : f.added ? f.added + ' new crime pins added' : 'Up to date, nothing new'); renderSettings(); }); }
   else if (e.target.closest('#crimeManual')) crimeTypeModal();
 });
 
