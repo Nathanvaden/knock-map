@@ -104,7 +104,7 @@ function crimeCardHtml() {
   const st = !syncReady() ? 'Turn on sync so the daily sweep can reach this app.' : f && f.none ? 'No sweep has run yet.' : f && f.sweepAt ? 'Last sweep ' + new Date(f.sweepAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : 'Checking…';
   return `<div class="card"><h3>Crime reports</h3>
    <p class="small">Found automatically once a day from police releases and local news, then added as pins with a source link. ${n} news and hand-added pins in the last 30 days. ${st} Delete any pin that is wrong.</p>
-   ${typeof cityControlsHtml === 'function' ? `<p class="small"><b>Peoria</b> comes straight from city police data. ${cityStatus()} Other areas only show crimes found in news and police releases, so an empty area does not mean no crime.</p>${cityControlsHtml()}` : ''}
+   ${typeof cityControlsHtml === 'function' ? `<p class="small"><b>Peoria</b> comes straight from city police data. <span class="city-status">${cityStatus()}</span> Other areas only show crimes found in news and police releases, so an empty area does not mean no crime.</p>${cityControlsHtml()}` : ''}
    <div class="row" style="margin-top:10px"><button class="btn" id="crimeRefresh">Check now</button> <button class="btn ghost" id="crimeManual">Add one by hand</button></div></div>`;
 }
 document.addEventListener('click', e => {

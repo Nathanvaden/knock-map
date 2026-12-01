@@ -65,7 +65,7 @@ function renderSettings() {
   </div>
   <div class="sub-card"><h3>Put it on your home screen</h3><p class="small">In Safari tap the Share button, then <b>Add to Home Screen</b>. It opens full screen like an app.</p></div>
   </details>
-  <p class="footer-note">Knock Map v49 · Map data © OpenStreetMap contributors</p>`;
+  <p class="footer-note">Knock Map v50 · Map data © OpenStreetMap contributors</p>`;
 }
 $('#settings').addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('more')) { settings.moreOpen = e.target.open; saveLocalSoon(); } }, true);
 $('#settings').addEventListener('click', async e => {
@@ -156,7 +156,7 @@ $('#filterBtn').onclick = () => {
     const t = e.target.closest('button'); if (!t || t.dataset.cityset) return;
     if (t.dataset.set) { const set = t.dataset.set === 's' ? filters.statuses : t.dataset.set === 'c' ? filters.cats : filters.zips; set.has(t.dataset.val) ? set.delete(t.dataset.val) : set.add(t.dataset.val); t.classList.toggle('on'); }
     if (t.dataset.tog) { filters[t.dataset.tog] = !filters[t.dataset.tog]; t.classList.toggle('on'); }
-    if (t.id === 'fClear') { filters.statuses.clear(); filters.cats.clear(); filters.zips.clear(); filters.planOnly = false; filters.permits = true; filters.customers = true; filters.resCustomers = true; filters.keyAccts = false; filters.crime = true; filters.leases = true; filters.sites = true; $('#modalBody').querySelectorAll('.chip.on').forEach(c => c.classList.remove('on')); $('#modalBody').querySelectorAll('[data-set],[data-tog=permits],[data-tog=sites],[data-tog=leases],[data-tog=customers],[data-tog=resCustomers],[data-tog=crime]').forEach(c => c.classList.add('on')); }
+    if (t.id === 'fClear') { filters.statuses.clear(); filters.cats.clear(); filters.zips.clear(); filters.planOnly = false; filters.permits = true; filters.customers = true; filters.resCustomers = true; filters.keyAccts = false; filters.crime = true; filters.leases = true; filters.sites = true; $('#modalBody').querySelectorAll('.chip.on:not([data-cityset])').forEach(c => c.classList.remove('on')); $('#modalBody').querySelectorAll('[data-set],[data-tog=permits],[data-tog=sites],[data-tog=leases],[data-tog=customers],[data-tog=resCustomers],[data-tog=crime]').forEach(c => c.classList.add('on')); }
     if (t.id === 'fDone') { hideModal(); $('#modalBody').onclick = null; }
     $('#filterDot').classList.toggle('hidden', !filterActive()); refreshAll();
   };

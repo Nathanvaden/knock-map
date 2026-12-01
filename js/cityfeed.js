@@ -9,6 +9,7 @@ const CITY_PROPERTY = { 'BURGLARY': 'burglary', 'BURGLARY VEHICLE': 'vehicle', '
 const CITY_SKIP = ['ACCIDENT', 'AGENCY ASSIST', 'ANIMAL BITE', 'ANIMAL COMPLAINT', 'CHECK WELFARE', 'INJURED/SICK PERSON', 'MISSING PERSON', 'RUNAWAY', 'SEX OFFENDER NOTIFICATION'];
 let cityRows = [], cityState = 'idle', cityLoadedKey = '', cityLoadedAt = 0;
 const cityLayer = L.layerGroup();
+let cityDrawn = '';
 
 const cityDays = () => settings.cityDays === 183 ? 183 : 30;
 const cityAll = () => settings.cityTypes === 'all';
@@ -21,20 +22,23 @@ function cityParse(f) {
 async function cityPage(where, offset) {
   const q = new URLSearchParams({ where, outFields: 'OBJECTID,FROM_DATETIME,OCC_INC_TYPE,BLOCK', outSR: '4326', orderByFields: 'FROM_DATETIME DESC,OBJECTID DESC', resultOffset: offset, resultRecordCount: 1000, f: 'json' });
   let d;
-  try { const r = await fetch(PEORIA_URL + '?' + q); d = await r.json(); }
-  catch (e) { d = await jsonp(PEORIA_URL + '?' + q, 20000); }
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+  try { const r = await fetch(PEORIA_URL + '?' + q, { signal: stop.signal }); d = await r.json(); }
+  catch (e) { if (stop.signal.aborted) throw e; d = await jsonp(PEORIA_URL + '?' + q, 20000); }
+  finally { clearTimeout(timer); }
   if (!d || d.error || !Array.isArray(d.features)) throw new Error('bad reply');
   return d;
 }
 async function loadCityCrime(force) {
   const key = cityDays() + '|' + cityAll();
-  if (cityState === 'loading' || (!force && key === cityLoadedKey && Date.now() - cityLoadedAt < 6 * 3600e3)) return;
-  cityState = 'loading';
+  if (cityState === 'loading') return cityShowStatus();
+  if (!force && key === cityLoadedKey && Date.now() - cityLoadedAt < 6 * 3600e3) { cityState = 'ok'; return cityShowStatus(); }
+  cityState = 'loading'; cityShowStatus();
   try {
     let where = `FROM_DATETIME >= '${addDays(-cityDays())} 00:00:00'`;
     if (!cityAll()) where += ` AND OCC_INC_TYPE IN (${Object.keys(CITY_PROPERTY).map(k => `'${k}'`).join(',')})`;
     const out = [];
-    for (let off = 0, page = 0; page < 10; page++) {
+    for (let off = 0, page = 0; page < 20; page++) {
       const d = await cityPage(where, off);
       for (const f of d.features) { const c = cityParse(f); if (c) out.push(c); }
       off += d.features.length;
@@ -43,9 +47,11 @@ async function loadCityCrime(force) {
     cityRows = out; cityLoadedKey = key; cityLoadedAt = Date.now(); cityState = 'ok';
   } catch (e) { console.warn('city crime', e); cityState = 'error'; }
   drawMarkers();
-  if ($('#view-settings').classList.contains('active')) renderSettings();
+  cityShowStatus();
   if (cityState === 'ok' && key !== cityDays() + '|' + cityAll()) loadCityCrime(); // setting changed while loading
 }
+// only the status line changes, so anything being typed elsewhere in Settings is left alone
+function cityShowStatus() { document.querySelectorAll('.city-status').forEach(el => { el.textContent = cityStatus(); }); }
 function cityLive() { const key = cityDays() + '|' + cityAll(); return key === cityLoadedKey ? cityRows : []; }
 const cityLabel = k => k.charAt(0) + k.slice(1).toLowerCase();
 function cityNear(lat, lon) { return cityLive().map(c => ({ c, d: dist(lat, lon, c.lat, c.lon) })).filter(x => x.d <= CRIME_MILES); }
@@ -54,44 +60,57 @@ function cityNear(lat, lon) { return cityLive().map(c => ({ c, d: dist(lat, lon,
 function drawCityCrime() {
   if (!map) return;
   if (!map.hasLayer(cityLayer)) { cityLayer.addTo(map); map.on('moveend', drawCityCrime); }
-  cityLayer.clearLayers();
-  if (!filters.crime || filters.planOnly) return;
+  if (!filters.crime || filters.planOnly) { cityLayer.clearLayers(); cityDrawn = ''; return; }
   const z = map.getZoom(), view = map.getBounds().pad(0.1), cells = new Map(), size = z >= 17 ? 22 : 64;
   for (const c of cityLive()) {
     if (!view.contains([c.lat, c.lon])) continue;
     const p = map.project([c.lat, c.lon], z), k = Math.floor(p.x / size) + ':' + Math.floor(p.y / size);
     if (!cells.has(k)) cells.set(k, []); cells.get(k).push(c);
   }
+  const sig = z + '|' + cityLoadedKey + '|' + cityLoadedAt + '|' + [...cells.values()].map(l => l[0].id + 'x' + l.length).join();
+  if (sig === cityDrawn) return;
+  cityDrawn = sig; cityLayer.clearLayers();
   for (const list of cells.values()) {
     const one = list.length === 1;
     const lat = list.reduce((s, c) => s + c.lat, 0) / list.length, lon = list.reduce((s, c) => s + c.lon, 0) / list.length;
     const html = one ? `<div class="city-pin"><span>${CT[list[0].type].letter}</span></div>` : `<div class="city-group">${list.length}</div>`;
-    L.marker([lat, lon], { icon: L.divIcon({ className: '', html, iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 500 }).addTo(cityLayer)
-      .on('click', () => { if (one) openCityCrime(list[0]); else if (z < 17) map.setView([lat, lon], z + 2); else openCityList(list); });
+    L.marker([lat, lon], { icon: L.divIcon({ className: '', html, iconSize: [26, 26], iconAnchor: [-3, 29] }), zIndexOffset: 500 }).addTo(cityLayer) // sits above and right of the spot, so a business there stays visible
+      .on('click', e => { const under = z >= 16 && bizUnder(e.originalEvent); if (under) openBiz(under); else if (one) openCityCrime(list[0]); else if (z < 17) map.setView([lat, lon], z + 2); else openCityList(list); });
   }
 }
-function openCityList(list) {
-  current = null; currentPermit = null; currentLease = null; currentCrime = null;
-  $('#sheetBody').innerHTML = `<div class="sh-title"><h3>${list.length} police reports here</h3><button class="closex" data-cityclose aria-label="Close">${ICON('x')}</button></div>` +
-    list.slice().sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(c => `<button class="futrow" data-city="${esc(c.id)}"><span style="flex:1;text-align:left"><b>${esc(cityLabel(c.kind))}</b><br><span class="small">${esc(c.addr)}</span></span><span class="small">${crimeAgo(c)}</span></button>`).join('');
-  $('#sheet').classList.remove('hidden');
+// zoomed in close, a tap that lands on a business dot goes to the business
+function bizUnder(ev) {
+  const at = map.mouseEventToContainerPoint(ev);
+  for (const [id, m] of markers) if (map.latLngToContainerPoint(m.getLatLng()).distanceTo(at) <= 12) return id;
+  return null;
 }
-function openCityCrime(c) {
+let cityList = null;
+function cityShowSheet(html) {
   current = null; currentPermit = null; currentLease = null; currentCrime = null;
+  $('#sheetBody').innerHTML = html; $('#sheet').classList.remove('hidden'); $('#sheet').scrollTop = 0; $('#sheetBody').scrollTop = 0;
+  drawMarkers(); // drop the highlight on whatever was open before
+}
+function openCityList(list) {
+  cityList = list;
+  cityShowSheet(`<div class="sh-title"><h3>${list.length} police reports here</h3><button class="closex" data-cityclose aria-label="Close">${ICON('x')}</button></div>` +
+    list.slice().sort((a, b) => b.day.localeCompare(a.day)).map(c => `<button class="futrow" data-city="${esc(c.id)}"><span style="flex:1;text-align:left"><b>${esc(cityLabel(c.kind))}</b><br><span class="small">${esc(c.addr)}</span></span><span class="small">${crimeAgo(c)}</span></button>`).join(''));
+}
+function openCityCrime(c, fromList) {
+  if (!fromList) cityList = null;
   const nb = nearbyBiz(c), nav = 'https://www.google.com/maps/dir/?api=1&destination=' + c.lat + ',' + c.lon;
   const row = ({ b, d }) => `<button class="futrow" data-xbizc="${esc(b.id)}"><span style="flex:1;text-align:left"><b>${esc(b.name)}</b><br><span class="small">${esc(b.cat)}</span></span><span class="small">${fmtMi(d)}</span></button>`;
-  $('#sheetBody').innerHTML = `<div class="sh-title"><h3>${esc(cityLabel(c.kind))}</h3><button class="closex" data-cityclose aria-label="Close">${ICON('x')}</button></div>
+  cityShowSheet(`${fromList ? '<button class="btn ghost" data-cityback>‹ Back to list</button>' : ''}<div class="sh-title"><h3>${esc(cityLabel(c.kind))}</h3><button class="closex" data-cityclose aria-label="Close">${ICON('x')}</button></div>
    <div class="meta">${fmtDate(c.day)} (${crimeAgo(c)})<br>${esc(c.addr)} · Peoria police data, block only</div>
    <div class="actions"><a href="${nav}" target="_blank" rel="noopener">${ICON('nav')}Directions</a></div>
    <div class="sec-label"><span>Prospects within ¼ mile (${nb.prospects.length})</span></div>
    ${nb.prospects.slice(0, 10).map(row).join('') || '<div class="small">No prospects on the map this close.</div>'}
-   ${nb.customers.length ? `<div class="sec-label"><span>Your customers within ¼ mile (${nb.customers.length})</span></div>${nb.customers.slice(0, 6).map(row).join('')}` : ''}`;
-  $('#sheet').classList.remove('hidden');
+   ${nb.customers.length ? `<div class="sec-label"><span>Your customers within ¼ mile (${nb.customers.length})</span></div>${nb.customers.slice(0, 6).map(row).join('')}` : ''}`);
 }
 $('#sheet').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.hasAttribute('data-cityclose')) $('#sheet').classList.add('hidden');
-  else if (t.dataset.city) { const c = cityLive().find(x => x.id === t.dataset.city); if (c) openCityCrime(c); }
+  else if (t.dataset.city) { const c = cityLive().find(x => x.id === t.dataset.city); if (c) openCityCrime(c, !!cityList); }
+  else if (t.hasAttribute('data-cityback') && cityList) openCityList(cityList);
   else if (t.dataset.xbizc) { switchView('map'); openBiz(t.dataset.xbizc, { fly: true }); }
 });
 
