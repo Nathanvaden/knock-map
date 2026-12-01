@@ -104,7 +104,8 @@ function crimeCardHtml() {
   const st = !syncReady() ? 'Turn on sync so the daily sweep can reach this app.' : f && f.none ? 'No sweep has run yet.' : f && f.sweepAt ? 'Last sweep ' + new Date(f.sweepAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : 'Checking…';
   return `<div class="card"><h3>Crime reports</h3>
    <p class="small">Found automatically once a day from police releases and local news, then added as pins with a source link. ${n} in the last 30 days. ${st} Delete any pin that is wrong.</p>
-   <div class="row"><button class="btn" id="crimeRefresh">Check now</button> <button class="btn ghost" id="crimeManual">Add one by hand</button></div></div>`;
+   ${typeof cityControlsHtml === 'function' ? `<p class="small"><b>Peoria</b> comes straight from city police data. ${cityStatus()} Other areas only show crimes found in news and police releases, so an empty area does not mean no crime.</p>${cityControlsHtml()}` : ''}
+   <div class="row" style="margin-top:10px"><button class="btn" id="crimeRefresh">Check now</button> <button class="btn ghost" id="crimeManual">Add one by hand</button></div></div>`;
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#crimeRefresh')) { toast('Checking…'); loadCrimeFeed(true).then(() => { const f = crimeFeedInfo; toast(!f ? 'Could not reach the feed. Is sync on?' : f.none ? 'No sweep has run yet. The first one is running now, check back in 15 minutes.' : f.added ? f.added + ' new crime pins added' : 'Up to date, nothing new'); renderSettings(); }); }
@@ -182,10 +183,12 @@ $('#sheet').addEventListener('change', e => {
 // ---------- on each business: what happened near it ----------
 function crimeBoxHtml(id) {
   const b = bizIndex.get(id); if (!b) return '';
-  const near = crimeNear(b.lat, b.lon, 365); if (!near.length) return '';
+  const near = crimeNear(b.lat, b.lon, 365), city = typeof cityNear === 'function' ? cityNear(b.lat, b.lon) : [];
+  const cityLine = city.length ? `<div class="small">${city.length} Peoria police report${city.length === 1 ? '' : 's'} within ¼ mile, last ${cityDays() === 30 ? '30 days' : '6 months'}.</div>` : '';
+  if (!near.length) return city.length ? `<div class="fu-box crime"><div class="lbl">Crime nearby</div>${cityLine}</div>` : '';
   const biz = near.filter(x => x.c.where === 'biz').length, recent = near.slice().sort((a, b2) => crimeAgeDays(a.c) - crimeAgeDays(b2.c));
   return `<div class="fu-box crime"><div class="lbl" style="display:flex;justify-content:space-between"><span>Crime nearby</span><span>${near.length} in 12 months</span></div>
-   <div class="small">Within ¼ mile${biz ? ' · ' + biz + ' at businesses' : ''}. Most recent ${crimeAgo(recent[0].c)}.</div>
+   <div class="small">Within ¼ mile${biz ? ' · ' + biz + ' at businesses' : ''}. Most recent ${crimeAgo(recent[0].c)}.</div>${cityLine}
    ${recent.slice(0, 3).map(({ c, d }) => `<button class="futrow" data-xopen="${c.id}"><span style="flex:1;text-align:left"><b>${esc(crimeTitle(c))}</b>${c.addr ? '<br><span class="small">' + esc(c.addr) + '</span>' : ''}</span><span class="small" style="text-align:right">${crimeAgo(c)}<br>${fmtMi(d)}</span></button>`).join('')}</div>`;
 }
 $('#sheet').addEventListener('click', e => {

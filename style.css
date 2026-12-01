@@ -246,3 +246,5 @@ h2.sec.coll-h.shut::after,.card>h3.coll-h.shut::after{transform:rotate(-45deg);m
 .crime-pin span{display:block;transform:rotate(-45deg);color:#fff;font:700 11px/18px Inter,-apple-system,sans-serif;text-align:center}
 .crime-pin.old{opacity:.55}.crime-pin.sel{outline:3px solid #1c1c1e}
 .fu-box.crime{background:#fff1f2;border-color:#fecdd3}
+.city-pin{width:22px;height:22px;margin:2px;border-radius:50%;background:#fff;border:2px solid #be123c;box-shadow:0 1px 3px rgba(0,0,0,.35);color:#be123c;font:700 11px/18px Inter,-apple-system,sans-serif;text-align:center}
+.city-group{width:26px;height:26px;border-radius:50%;background:rgba(190,18,60,.88);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);color:#fff;font:700 11px/22px Inter,-apple-system,sans-serif;text-align:center}

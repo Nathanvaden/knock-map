@@ -77,6 +77,7 @@ function drawMarkers() {
   drawPermits();
   drawLeases();
   drawCrimes();
+  if (typeof drawCityCrime === 'function') drawCityCrime();
   labeled.forEach(id => { if (!markers.has(id)) labeled.delete(id); });
   updateLabels();
   updateMapStats();
