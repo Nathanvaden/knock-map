@@ -17,10 +17,10 @@ const cityAll = () => settings.cityTypes === 'all';
 function cityParse(f) {
   const a = f.attributes || {}, g = f.geometry || {}, kind = String(a.OCC_INC_TYPE || '').trim();
   if (!kind || CITY_SKIP.includes(kind) || !isFinite(g.x) || !isFinite(g.y) || !g.x || !g.y) return null;
-  return { id: 'peo' + a.OBJECTID, day: String(a.FROM_DATETIME || '').slice(0, 10), kind, type: CITY_PROPERTY[kind] || 'other', lat: +g.y, lon: +g.x, addr: String(a.BLOCK || ''), city: 'Peoria' };
+  return { id: 'peo' + a.OBJECTID, day: String(a.FROM_DATETIME || '').slice(0, 10), kind, type: CITY_PROPERTY[kind] || 'other', lat: +g.y, lon: +g.x, addr: String(a.BLOCK || ''), city: 'Peoria', caseNo: String(a.CASE_NUM || '') };
 }
 async function cityPage(where, offset) {
-  const q = new URLSearchParams({ where, outFields: 'OBJECTID,FROM_DATETIME,OCC_INC_TYPE,BLOCK', outSR: '4326', orderByFields: 'FROM_DATETIME DESC,OBJECTID DESC', resultOffset: offset, resultRecordCount: 1000, f: 'json' });
+  const q = new URLSearchParams({ where, outFields: 'OBJECTID,CASE_NUM,FROM_DATETIME,OCC_INC_TYPE,BLOCK', outSR: '4326', orderByFields: 'FROM_DATETIME DESC,OBJECTID DESC', resultOffset: offset, resultRecordCount: 1000, f: 'json' });
   let d;
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
   try { const r = await fetch(PEORIA_URL + '?' + q, { signal: stop.signal }); d = await r.json(); }
@@ -95,13 +95,22 @@ function openCityList(list) {
   cityShowSheet(`<div class="sh-title"><h3>${list.length} police reports here</h3><button class="closex" data-cityclose aria-label="Close">${ICON('x')}</button></div>` +
     list.slice().sort((a, b) => b.day.localeCompare(a.day)).map(c => `<button class="futrow" data-city="${esc(c.id)}"><span style="flex:1;text-align:left"><b>${esc(cityLabel(c.kind))}</b><br><span class="small">${esc(c.addr)}</span></span><span class="small">${crimeAgo(c)}</span></button>`).join(''));
 }
+// "8345 W Thunderbird Rd" and "8300 W THUNDERBIRD RD" are the same block
+function blockKey(addr) {
+  const m = String(addr || '').toUpperCase().split(',')[0].match(/^\s*(\d+)\s+(?:([NSEW])\.?\s+)?(.+)$/); if (!m) return '';
+  const street = m[3].replace(/\s+(STE|SUITE|UNIT|BLDG|#).*$/, '').replace(/\b(ROAD|RD|AVENUE|AVE|STREET|ST|BOULEVARD|BLVD|DRIVE|DR|PARKWAY|PKWY|LANE|LN|WAY|PLACE|PL|COURT|CT)\b\.?/g, '').trim();
+  return Math.floor(+m[1] / 100) + '|' + (m[2] || '') + '|' + street;
+}
+function bizOnBlock(c) { const k = blockKey(c.addr); return k ? allBiz().filter(b => blockKey(b.addr) === k && dist(c.lat, c.lon, b.lat, b.lon) < 1) : []; }
 function openCityCrime(c, fromList) {
   if (!fromList) cityList = null;
-  const nb = nearbyBiz(c), nav = 'https://www.google.com/maps/dir/?api=1&destination=' + c.lat + ',' + c.lon;
+  const onBlock = bizOnBlock(c), nb = nearbyBiz(c), nav = 'https://www.google.com/maps/dir/?api=1&destination=' + c.lat + ',' + c.lon;
   const row = ({ b, d }) => `<button class="futrow" data-xbizc="${esc(b.id)}"><span style="flex:1;text-align:left"><b>${esc(b.name)}</b><br><span class="small">${esc(b.cat)}</span></span><span class="small">${fmtMi(d)}</span></button>`;
   cityShowSheet(`${fromList ? '<button class="btn ghost" data-cityback>‹ Back to list</button>' : ''}<div class="sh-title"><h3>${esc(cityLabel(c.kind))}</h3><button class="closex" data-cityclose aria-label="Close">${ICON('x')}</button></div>
    <div class="meta">${fmtDate(c.day)} (${crimeAgo(c)})<br>${esc(c.addr)} · Peoria police data, block only</div>
-   <div class="actions"><a href="${nav}" target="_blank" rel="noopener">${ICON('nav')}Directions</a></div>
+   <div class="actions"><a href="${nav}" target="_blank" rel="noopener">${ICON('nav')}Directions</a><a href="https://www.google.com/search?q=${encodeURIComponent(`Peoria AZ ${cityLabel(c.kind)} ${c.addr} ${fmtDate(c.day)}`)}" target="_blank" rel="noopener">${ICON('search')}News</a></div>
+   <p class="small">Peoria publishes only the type, date and block, not what happened.${c.caseNo ? ` Case number <b>${esc(c.caseNo)}</b>.` : ''}</p>
+   ${onBlock.length ? `<div class="sec-label"><span>Businesses on this block (${onBlock.length})</span></div><div class="small">The report doesn't say which one, or whether it was any of them.</div>${onBlock.slice(0, 12).map(b => row({ b, d: dist(c.lat, c.lon, b.lat, b.lon) })).join('')}` : ''}
    <div class="sec-label"><span>Prospects within ¼ mile (${nb.prospects.length})</span></div>
    ${nb.prospects.slice(0, 10).map(row).join('') || '<div class="small">No prospects on the map this close.</div>'}
    ${nb.customers.length ? `<div class="sec-label"><span>Your customers within ¼ mile (${nb.customers.length})</span></div>${nb.customers.slice(0, 6).map(row).join('')}` : ''}`);

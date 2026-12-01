@@ -151,6 +151,7 @@ function openCrime(id) {
   $('#sheetBody').innerHTML = `<div class="sh-title"><h3>${esc(crimeTitle(c))}${c.addr ? ': ' + esc(c.addr) : ''}</h3><button class="closex" data-xact="close" aria-label="Close">${ICON('x')}</button></div>
    <div class="meta"><span class="pill" style="--c:${CRIME_COLOR}">${esc(crimeTitle(c))}</span> ${fmtDate(c.day)} (${crimeAgo(c)})${c.zip ? ' · ' + esc(c.zip) + ' ' + esc(c.city || '') : ''}</div>
    <div class="actions"><a href="${nav}" target="_blank" rel="noopener">${ICON('nav')}Directions</a>${/^https?:/.test(c.source || '') ? `<a href="${esc(c.source)}" target="_blank" rel="noopener">${ICON('globe')}Source</a>` : ''}</div>
+   ${c.auto && c.notes ? `<p><b>What happened:</b> ${esc(c.notes)}</p>` : ''}
    <div class="field"><label>Type</label><div class="chips" id="xType">${CRIME_TYPES.map(t => `<button class="chip ${c.type === t.k ? 'on' : ''}" data-xtype="${t.k}">${t.label}</button>`).join('')}</div></div>
    <div class="field"><label>Where it happened</label><div class="chips" id="xWhere">${[['biz', 'A business'], ['home', 'A home'], ['unk', 'Not sure']].map(([k, l]) => `<button class="chip ${c.where === k ? 'on' : ''}" data-xwhere="${k}">${l}</button>`).join('')}</div></div>
    <div class="two"><div class="field"><label>Date it happened</label><input data-xf="day" type="date" value="${esc(c.day)}" max="${today}"></div>
